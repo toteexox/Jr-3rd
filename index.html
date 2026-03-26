@@ -76,7 +76,7 @@
         #display { 
             display: flex; 
             flex-direction: column; 
-            align-items: center; /* 그래프 중앙 정렬용 */
+            align-items: center; 
             width: 100%;
         }
 
@@ -86,7 +86,6 @@
             display: block; 
         }
         
-        /* 드릴 섹션 좌측 정렬 설정 */
         .drill-section { width: 100%; margin-top: 20px; text-align: left; }
         .drill-title { font-size: 1.1em; font-weight: 800; color: #57606f; margin-bottom: 25px; text-align: left; }
         
@@ -95,7 +94,7 @@
         .syllable-row { 
             display: flex; 
             align-items: center; 
-            justify-content: flex-start; /* 좌측 정렬 */
+            justify-content: flex-start; 
             gap: 12px; 
             margin-bottom: 10px; 
             width: 100%;
@@ -105,11 +104,12 @@
         .box.main-word { background: #f1f2f6; border-color: transparent; min-width: 140px; cursor: pointer; }
         .box.main-word:hover { background: #e2e4e9; }
         
-        .box.syllable { min-width: 60px; color: #747d8c; border: 1px solid #eee; }
+        .box.syllable { min-width: 60px; color: #747d8c; border: 1px solid #eee; font-family: 'Lucida Sans Unicode', sans-serif; }
         .box.highlight { border: 3px solid var(--dark); color: var(--dark); background: #f0f7ff; }
 
+        /* 패턴 박스가 항상 보이도록 수정 */
         .pattern-box { 
-            display: none; 
+            display: block; 
             width: 100%; 
             padding: 20px; 
             border-radius: 15px; 
@@ -118,14 +118,11 @@
             font-size: 1.3em; 
             font-weight: 800; 
             color: #2f3542; 
-            text-align: left; /* 텍스트 좌측 정렬 */
+            text-align: left; 
             letter-spacing: 1px; 
             box-sizing: border-box; 
-            animation: fadeIn 0.3s ease-in-out;
         }
-        .pattern-box.active { display: block; }
         
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
         .stress-mark { color: var(--stress); font-weight: 900; }
     </style>
 </head>
@@ -138,7 +135,7 @@
         </header>
         <nav id="nav"></nav>
         <div class="sentence-display-area">
-            <div class="audio-controls" id="audio-ctrls"></div>
+            <div id="audio-ctrls" class="audio-controls"></div>
             <div id="sub-title" class="sub-header-text"></div>
         </div>
     </div>
@@ -149,6 +146,7 @@
 
 <script>
 let currentAudio = new Audio();
+let wordAudio = new Audio(); // 단어 전용 오디오 객체
 
 const data = [
     { 
@@ -157,15 +155,15 @@ const data = [
             {s:"She", ipa:"ʃi:", p:55, d:70}, {s:"is", ipa:"ɪz", p:45, d:45}, {s:"from", ipa:"frʌm", p:45, d:50}, 
             {s:"Can", ipa:"ˈkæn", p:100, d:115, stress:true}, {s:"a", ipa:"ə", p:65, d:50}, {s:"da", ipa:"də", p:25, d:110}
         ],
-        training: [{word: "Canada", syllables: ["Can","a","da"], focus: 0, pattern: "k → kæ → ˈkæn → ˈkæn.ə → ˈkæn.ə.də"}]
+        training: [{word: "Canada", syllables: ["Can","a","da"], syllIpas: ["ˈkæn", "ə", "də"], focus: 0, pattern: "k → kæ → ˈkæn → ˈkæn.ə → ˈkæn.ə.də"}]
     },
     { 
         id: 2, text: 'I <b>bought</b> it for myself.', 
         sylls: [
             {s:"I", ipa:"aɪ", p:55, d:65}, {s:"bought", ipa:"bɑːt", p:100, d:110, stress:true}, {s:"it", ipa:"ɪt", p:45, d:40}, 
-            {s:"for", ipa:"fər", p:40, d:50}, {s:"my", ipa:"maɪ", p:40, d:55}, {s:"self", ipa:"self", p:65, d:140}
+            {s:"for", ipa:"fər", p:40, d:50}, {s:"my", ipa:"maɪ", p:40, d:55}, {s:"self", ipa:"ˈself", p:65, d:140, stress:true}
         ],
-        training: [{word: "bought", syllables: ["bought"], focus: 0, pattern: "b → bɑː → bɑːt"}]
+        training: [{word: "bought", syllables: ["bought"], syllIpas: ["bɑːt"], focus: 0, pattern: "b → bɑː → bɑːt"}]
     },
     { 
         id: 3, text: 'It could <b>ha</b>ppen to <b>a</b>nyone.', 
@@ -175,8 +173,8 @@ const data = [
             {s:"ny", ipa:"i", p:40, d:50}, {s:"one", ipa:"wʌn", p:65, d:125}
         ],
         training: [
-            {word: "happen", syllables: ["ha","ppen"], focus: 0, pattern: "h → hæ → ˈhæp → ˈhæp.ən"},
-            {word: "anyone", syllables: ["a","ny","one"], focus: 0, pattern: "e → ˈen → ˈen.i → ˈen.i.wʌn"}
+            {word: "happen", syllables: ["ha","ppen"], syllIpas: ["ˈhæp", "ən"], focus: 0, pattern: "h → hæ → ˈhæp → ˈhæp.ən"},
+            {word: "anyone", syllables: ["a","ny","one"], syllIpas: ["ˈen", "i", "wʌn"], focus: 0, pattern: "e → ˈen → ˈen.i → ˈen.i.wʌn"}
         ]
     },
     { 
@@ -186,8 +184,8 @@ const data = [
             {s:"think", ipa:"θɪŋk", p:95, d:110, stress:true}, {s:"they", ipa:"ðeɪ", p:65, d:65}, {s:"are", ipa:"ɑr", p:125, d:160}
         ],
         training: [
-            {word: "Who", syllables: ["Who"], focus: 0, pattern: "h → hu:"},
-            {word: "think", syllables: ["think"], focus: 0, pattern: "θ → θɪ → θɪŋk"}
+            {word: "Who", syllables: ["Who"], syllIpas: ["hu:"], focus: 0, pattern: "h → hu:"},
+            {word: "think", syllables: ["think"], syllIpas: ["θɪŋk"], focus: 0, pattern: "θ → θɪ → θɪŋk"}
         ]
     },
     { 
@@ -198,9 +196,9 @@ const data = [
             {s:"ə", ipa:"ə", p:40, d:50}, {s:"ppre", ipa:"ˈpri:", p:115, d:110, stress:true}, {s:"ciate", ipa:"ʃiˌeɪt", p:55, d:60}, {s:"that", ipa:"ðæt", p:35, d:120}
         ],
         training: [
-            {word: "I", syllables: ["I"], focus: 0, pattern: "aɪ"},
-            {word: "appreciate", syllables: ["ə","ppre","ciate"], focus: 1, pattern: "pr → pri: → ˈpri:.ʃi → ˈpri:.ʃi.eɪt → əˈpri:.ʃi.eɪt"},
-            {word: "you", syllables: ["you"], focus: 0, pattern: "y → yu:"}
+            {word: "I", syllables: ["I"], syllIpas: ["aɪ"], focus: 0, pattern: "aɪ"},
+            {word: "appreciate", syllables: ["ə","ppre","ciate"], syllIpas: ["ə", "ˈpri:", "ʃiˌeɪt"], focus: 1, pattern: "pr → pri: → ˈpri:.ʃi → ˈpri:.ʃi.eɪt → əˈpri:.ʃi.eɪt"},
+            {word: "you", syllables: ["you"], syllIpas: ["yu:"], focus: 0, pattern: "y → yu:"}
         ]
     },
     { 
@@ -211,11 +209,11 @@ const data = [
             {s:"laught", ipa:"ˈlæf", p:105, d:105, stress:true}, {s:"er", ipa:"tər", p:60, d:55}, {s:"and", ipa:"æn", p:50, d:50}, {s:"joy", ipa:"ʤɔɪ", p:85, d:165, stress:true}
         ],
         training: [
-            {word: "My", syllables: ["My"], focus: 0, pattern: "m → maɪ"},
-            {word: "Christmas", syllables: ["Chris","tmas"], focus: 0, pattern: "kr → krɪ → ˈkrɪs → ˈkrɪs.məs"},
-            {word: "filled", syllables: ["filled"], focus: 0, pattern: "f → fɪ → fɪld"},
-            {word: "laughter", syllables: ["laught","er"], focus: 0, pattern: "l → læ → ˈlæf → ˈlæf.tər"},
-            {word: "joy", syllables: ["joy"], focus: 0, pattern: "dʒ → dʒɔɪ"}
+            {word: "My", syllables: ["My"], syllIpas: ["maɪ"], focus: 0, pattern: "m → maɪ"},
+            {word: "Christmas", syllables: ["Chris","tmas"], syllIpas: ["ˈkrɪs", "məs"], focus: 0, pattern: "kr → krɪ → ˈkrɪs → ˈkrɪs.məs"},
+            {word: "filled", syllables: ["filled"], syllIpas: ["fɪld"], focus: 0, pattern: "f → fɪ → fɪld"},
+            {word: "laughter", syllables: ["laught","er"], syllIpas: ["ˈlæf", "tər"], focus: 0, pattern: "l → læ → ˈlæf → ˈlæf.tər"},
+            {word: "joy", syllables: ["joy"], syllIpas: ["ʤɔɪ"], focus: 0, pattern: "dʒ → dʒɔɪ"}
         ]
     },
     { 
@@ -224,15 +222,15 @@ const data = [
             {s:"You", ipa:"yu:", p:55, d:75}, {s:"ne", ipa:"ˈnev", p:115, d:115, stress:true}, {s:"ver", ipa:"ər", p:55, d:55}, 
             {s:"let", ipa:"let", p:45, d:65}, {s:"me", ipa:"mi", p:45, d:60}, {s:"talk", ipa:"tɑ:k", p:95, d:110, stress:true}, 
             {s:"about", ipa:"əˈbaʊt", p:65, d:95}, {s:"what", ipa:"wʌt", p:55, d:75, stress:true}, {s:"I", ipa:"aɪ", p:50, d:65}, 
-            {s:"wa", ipa:"'wʌ", p:115, d:85, stress:true}, {s:"nna", ipa:"nə", p:35, d:85},
+            {s:"wa", ipa:"ˈwʌ", p:115, d:85, stress:true}, {s:"nna", ipa:"nə", p:35, d:85},
             {s:"talk", ipa:"tɑ:k", p:85, d:100, stress:true}, 
             {s:"about", ipa:"əˈbaʊt", p:60, d:150}
         ],
         training: [
-            {word: "never", syllables: ["ne","ver"], focus: 0, pattern: "n → ne → ˈnev → ˈnev.ər"},
-            {word: "talk", syllables: ["talk"], focus: 0, pattern: "t → tɑ: → tɑ:k"},
-            {word: "what", syllables: ["what"], focus: 0, pattern: "w → wʌ → wʌt"},
-            {word: "want", syllables: ["want"], focus: 0, pattern: "w → wʌ → wʌnt"}
+            {word: "never", syllables: ["ne","ver"], syllIpas: ["ˈnev", "ər"], focus: 0, pattern: "n → ne → ˈnev → ˈnev.ər"},
+            {word: "talk", syllables: ["talk"], syllIpas: ["tɑ:k"], focus: 0, pattern: "t → tɑ: → tɑ:k"},
+            {word: "what", syllables: ["what"], syllIpas: ["wʌt"], focus: 0, pattern: "w → wʌ → wʌt"},
+            {word: "want", syllables: ["wa","nna"], syllIpas: ["ˈwʌ", "nə"], focus: 0, pattern: "w → wʌ → ˈwʌ.nə"}
         ]
     },
     { 
@@ -242,13 +240,13 @@ const data = [
             {s:"ing", ipa:"ɪŋ", p:60, d:70}, {s:"because", ipa:"bɪˈkɔ:z", p:90, d:100}, {s:"she's", ipa:"ʃi:z", p:65, d:85}, 
             {s:"em", ipa:"ɪm", p:50, d:55}, {s:"ba", ipa:"ˈbæ", p:115, d:125, stress:true}, {s:"rrassed", ipa:"rəst", p:65, d:90}, 
             {s:"that", ipa:"ðæt", p:55, d:70}, {s:"she", ipa:"ʃi:", p:50, d:70}, {s:"likes", ipa:"laɪks", p:95, d:110, stress:true}, 
-            {s:"a", ipa:"ə", p:40, d:45}, {s:"nurse", ipa:"nɜːrs", p:65, d:185, stress:true}
+            {s:"a", ipa:"ə", p:40, d:45}, {s:"nurse", ipa:"nərs", p:65, d:185, stress:true}
         ],
         training: [
-            {word: "covering", syllables: ["co","ver","ing"], focus: 0, pattern: "k → kʌ → ˈkʌ.vər → ˈkʌ.vər.ɪŋ"},
-            {word: "embarrassed", syllables: ["em","ba","rrassed"], focus: 1, pattern: "b → bæ → ˈbæ.rəst → ɪmˈbæ.rəst"},
-            {word: "likes", syllables: ["likes"], focus: 0, pattern: "l → laɪ → laɪks"},
-            {word: "nurse", syllables: ["nurse"], focus: 0, pattern: "n → nɜ: → nɜːrs"}
+            {word: "covering", syllables: ["co","ver","ing"], syllIpas: ["ˈkʌ", "vər", "ɪŋ"], focus: 0, pattern: "k → kʌ → ˈkʌ.vər → ˈkʌ.vər.ɪŋ"},
+            {word: "embarrassed", syllables: ["em","ba","rrassed"], syllIpas: ["ɪm", "ˈbæ", "rəst"], focus: 1, pattern: "b → bæ → ˈbæ.rəst → ɪmˈbæ.rəst"},
+            {word: "likes", syllables: ["likes"], syllIpas: ["laɪks"], focus: 0, pattern: "l → laɪ → laɪks"},
+            {word: "nurse", syllables: ["nurse"], syllIpas: ["nərs"], focus: 0, pattern: "n → nə → nɜːrs"}
         ]
     }
 ];
@@ -267,10 +265,19 @@ data.forEach(item => {
     nav.appendChild(b);
 });
 
+// 전체 문장 재생
 function playAudio(id, speed) {
     currentAudio.src = `audio/SST${id}.mp3`;
     currentAudio.playbackRate = speed;
-    currentAudio.play().catch(e => console.error("음성 파일 확인 필요"));
+    currentAudio.play().catch(e => console.error("전체 음성 파일 확인 필요"));
+}
+
+// 개별 단어 음원 재생 함수
+function playWordAudio(word) {
+    // 단어명을 소문자로 변환하여 audio 폴더 내 mp3 호출
+    const fileName = word.toLowerCase().replace(/[?.,!]/g, ""); 
+    wordAudio.src = `audio/${fileName}.mp3`;
+    wordAudio.play().catch(e => console.error(`${fileName}.mp3 파일이 없습니다.`));
 }
 
 function showSentence(id, targetBtn) {
@@ -347,11 +354,16 @@ function showSentence(id, targetBtn) {
     item.training.forEach((t, idx) => {
         const container = document.createElement('div');
         container.className = 'word-training-container';
-        let syllHtml = `<div class="syllable-row"><div class="box main-word" onclick="togglePattern(this)">${t.word}</div>`;
+        
+        // 회색 단어 박스 클릭 시 playWordAudio 함수 호출
+        let syllHtml = `<div class="syllable-row"><div class="box main-word" onclick="playWordAudio('${t.word}')">${t.word}</div>`;
+        
         t.syllables.forEach((s, sIdx) => {
             const isFocus = (sIdx === t.focus);
-            syllHtml += `<div class="box syllable ${isFocus ? 'highlight' : ''}">${s}</div>`;
+            const displaySyllable = t.syllIpas ? t.syllIpas[sIdx] : s;
+            syllHtml += `<div class="box syllable ${isFocus ? 'highlight' : ''}">${displaySyllable}</div>`;
         });
+        
         syllHtml += `</div>`;
         const formattedPattern = t.pattern.replace(/(['ˈ][^. →]+)/g, "<span class='stress-mark'>$1</span>");
         const patternHtml = `<div class="pattern-box">${formattedPattern}</div>`;
@@ -359,11 +371,6 @@ function showSentence(id, targetBtn) {
         drillSection.appendChild(container);
     });
     display.appendChild(drillSection);
-}
-
-function togglePattern(btn) {
-    const patternBox = btn.parentElement.nextElementSibling;
-    patternBox.classList.toggle('active');
 }
 
 function catmullRom(pts) {
